@@ -17,17 +17,16 @@ Usage:
 """
 
 from gmaps_scraper.batch import scrape_batch
-from gmaps_scraper.models import PlaceDetails, Review, ScrapeConfig, ScrapeResult
+from gmaps_scraper.models import PlaceDetails, ScrapeConfig, ScrapeResult
 from gmaps_scraper.scraper import GoogleMapsScraper, scrape_place
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "GoogleMapsScraper",
     "scrape_place",
     "scrape_batch",
     "PlaceDetails",
-    "Review",
     "ScrapeConfig",
     "ScrapeResult",
 ]

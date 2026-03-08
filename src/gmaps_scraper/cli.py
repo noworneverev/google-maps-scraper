@@ -47,17 +47,6 @@ def main() -> None:
         action="store_true",
         help="Show browser window (for debugging)",
     )
-    scrape_parser.add_argument(
-        "--reviews",
-        action="store_true",
-        help="Also scrape individual reviews",
-    )
-    scrape_parser.add_argument(
-        "--max-reviews",
-        type=int,
-        default=20,
-        help="Max reviews to scrape (default: 20)",
-    )
 
     # --- batch command ---
     batch_parser = subparsers.add_parser(
@@ -111,17 +100,6 @@ def main() -> None:
         help="Don't resume from existing output file",
     )
     batch_parser.add_argument(
-        "--reviews",
-        action="store_true",
-        help="Also scrape individual reviews",
-    )
-    batch_parser.add_argument(
-        "--max-reviews",
-        type=int,
-        default=20,
-        help="Max reviews per place (default: 20)",
-    )
-    batch_parser.add_argument(
         "--save-interval",
         type=int,
         default=50,
@@ -149,8 +127,6 @@ def _cmd_scrape(args: argparse.Namespace) -> None:
     config = ScrapeConfig(
         headless=not args.no_headless,
         language=args.lang,
-        scrape_reviews=args.reviews,
-        max_reviews=args.max_reviews,
     )
 
     async def _run() -> ScrapeResult:
@@ -189,8 +165,6 @@ def _cmd_batch(args: argparse.Namespace) -> None:
         delay_min=args.delay_min,
         delay_max=args.delay_max,
         save_interval=args.save_interval,
-        scrape_reviews=args.reviews,
-        max_reviews=args.max_reviews,
     )
 
     # Progress tracking

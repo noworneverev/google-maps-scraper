@@ -3,9 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from gmaps_scraper.models import PlaceDetails, Review, ScrapeConfig, ScrapeResult
-
-
+from gmaps_scraper.models import PlaceDetails, ScrapeConfig, ScrapeResult
 class TestPlaceDetails:
     def test_create_empty(self):
         place = PlaceDetails()
@@ -41,22 +39,6 @@ class TestPlaceDetails:
         restored = PlaceDetails.model_validate_json(json_str)
         assert restored.name == "Test Place"
         assert restored.rating == 3.5
-
-
-class TestReview:
-    def test_create_review(self):
-        review = Review(
-            author="田中太郎",
-            rating=5,
-            text="とても良かったです",
-            time="2 months ago",
-        )
-        assert review.author == "田中太郎"
-        assert review.rating == 5
-
-    def test_empty_review(self):
-        review = Review()
-        assert review.author is None
 
 
 class TestScrapeResult:

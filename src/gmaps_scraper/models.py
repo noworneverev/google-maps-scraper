@@ -35,23 +35,11 @@ class PlaceDetails(BaseModel):
     temporarily_closed: bool = False
 
 
-class Review(BaseModel):
-    """A single Google Maps review."""
-
-    author: Optional[str] = None
-    rating: Optional[int] = None
-    text: Optional[str] = None
-    time: Optional[str] = None
-    language: Optional[str] = None
-    likes: Optional[int] = None
-
-
 class ScrapeResult(BaseModel):
     """Result of scraping a single Google Maps URL."""
 
     input_url: str
     place: Optional[PlaceDetails] = None
-    reviews: list[Review] = Field(default_factory=list)
     success: bool = True
     error: Optional[str] = None
     scraped_at: datetime = Field(default_factory=datetime.now)
@@ -72,11 +60,3 @@ class ScrapeConfig(BaseModel):
         description="Save results every N items for crash recovery",
     )
     proxy: Optional[str] = None
-    scrape_reviews: bool = Field(
-        default=False,
-        description="Whether to also scrape individual reviews",
-    )
-    max_reviews: int = Field(
-        default=20,
-        description="Max reviews to scrape per place (if scrape_reviews=True)",
-    )

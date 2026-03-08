@@ -14,7 +14,7 @@ except ImportError:
     stealth_async = None
 
 from gmaps_scraper.models import PlaceDetails, ScrapeConfig, ScrapeResult
-from gmaps_scraper.parser import parse_place_details, parse_reviews
+from gmaps_scraper.parser import parse_place_details
 from gmaps_scraper.utils import (
     get_random_user_agent,
     normalize_google_maps_url,
@@ -26,7 +26,8 @@ logger = logging.getLogger("gmaps_scraper")
 
 # Resource types to block for faster loading and lower memory
 # NOTE: Do NOT block 'stylesheet' — Google Maps SPA needs CSS for JS initialization
-_BLOCKED_RESOURCE_TYPES = {"image", "font", "media"}
+# NOTE: Unblocked 'image' so parser can scrape the hero image `image_url`
+_BLOCKED_RESOURCE_TYPES = {"font", "media"}
 
 # Known Google Maps search page titles (not actual place names)
 # When the scraper lands on a search results page instead of a place,
@@ -150,7 +151,7 @@ class GoogleMapsScraper:
             url: Google Maps search or place URL.
 
         Returns:
-            ScrapeResult with place details and optional reviews.
+            ScrapeResult with place details.
         """
         normalized_url = normalize_google_maps_url(url, self.config.language)
 
@@ -213,15 +214,9 @@ class GoogleMapsScraper:
                     error=f"Landed on search results page (name='{place.name}')",
                 )
 
-            # Parse reviews if configured
-            reviews = []
-            if self.config.scrape_reviews:
-                reviews = await parse_reviews(page, self.config.max_reviews)
-
             return ScrapeResult(
                 input_url=url,
                 place=place,
-                reviews=reviews,
                 success=True,
             )
 

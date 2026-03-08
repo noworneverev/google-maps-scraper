@@ -205,7 +205,7 @@ def _save_csv(results: list[ScrapeResult], path: Path) -> None:
         "temporarily_closed",
     ]
 
-    with open(path, "w", encoding="utf-8", newline="") as f:
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
 

@@ -9,7 +9,7 @@ from typing import Optional
 
 from playwright.async_api import Page
 
-from gmaps_scraper.models import PlaceDetails, Review
+from gmaps_scraper.models import PlaceDetails
 from gmaps_scraper.utils import (
     extract_coordinates_from_url,
     parse_review_count,
@@ -148,52 +148,18 @@ async def parse_place_details(page: Page) -> PlaceDetails:
             return isNaN(n) ? 0 : n * mul;
         };
         
-        // Method 1: aria-label on buttons — collect ALL and pick largest
+        // Method 1: innerText of F7nice review span (displayed count next to rating)
+        // This is the most authoritative source for total review count.
+        // It overrides tag-button counts which are per-filter, not total, preventing bugs
+        // where a non-review number (like photos count) matches the review keyword regex.
         let bestCount = null;
         let bestCountVal = 0;
         let bestSource = null;
+        let f7niceFound = false;
         
         // Additional regex: "更多評論 (93,959)" / "More reviews (93,959)" — keyword BEFORE number
         const reverseCountRegex = /(?:reviews?|評論|クチコミ)\s*[(]([0-9][0-9,.]*[ ]*[KM万萬]*)[)]/i;
         
-        let allButtons = panel.querySelectorAll('button');
-        for (let btn of allButtons) {
-            let aria = btn.getAttribute('aria-label');
-            if (aria && reviewKeywords.some(kw => aria.includes(kw))) {
-                let m = aria.match(reviewCountRegex) || aria.match(reverseCountRegex);
-                if (m) {
-                    let val = parseCount(m[1]);
-                    if (val > bestCountVal) {
-                        bestCountVal = val;
-                        bestCount = m[1].trim();
-                        bestSource = 'aria-button';
-                    }
-                }
-            }
-        }
-        
-        // Method 2: aria-label on any element — also collect and compare
-        if (!bestCount) {
-            let allEls = panel.querySelectorAll('*');
-            for (let el of allEls) {
-                let aria = el.getAttribute('aria-label');
-                if (aria && aria.match(/[0-9]/) && reviewKeywords.some(kw => aria.includes(kw))) {
-                    let m = aria.match(reviewCountRegex) || aria.match(reverseCountRegex);
-                    if (m) {
-                        let val = parseCount(m[1]);
-                        if (val > bestCountVal) {
-                            bestCountVal = val;
-                            bestCount = m[1].trim();
-                            bestSource = 'aria-any';
-                        }
-                    }
-                }
-            }
-        }
-        
-        // Method 3: innerText of F7nice review span (displayed count next to rating)
-        // Always runs — F7nice is the most authoritative source for total review count.
-        // It overrides tag-button counts which are per-filter, not total.
         {
             let reviewSpans = panel.querySelectorAll('div.F7nice span');
             for (let sp of reviewSpans) {
@@ -202,10 +168,50 @@ async def parse_place_details(page: Page) -> PlaceDetails:
                 let m = text.match(/^[(]?([0-9][0-9,.]*[ ]*[KM万萬]*)[)]?$/i);
                 if (m && !text.match(/^[0-9]+[.,][0-9]+$/) /* skip rating like 4.2 */) {
                     let val = parseCount(m[1]);
-                    if (val > bestCountVal) {
+                    if (val > bestCountVal) { // Keep using bestCountVal to get the largest F7nice span value if multiple
                         bestCountVal = val;
                         bestCount = m[1].trim();
                         bestSource = 'f7nice-span';
+                        f7niceFound = true;
+                    }
+                }
+            }
+        }
+        
+        // Only try fallback methods if F7nice wasn't found
+        if (!f7niceFound) {
+            // Method 2: aria-label on buttons — collect ALL and pick largest
+            let allButtons = panel.querySelectorAll('button');
+            for (let btn of allButtons) {
+                let aria = btn.getAttribute('aria-label');
+                if (aria && reviewKeywords.some(kw => aria.includes(kw))) {
+                    let m = aria.match(reviewCountRegex) || aria.match(reverseCountRegex);
+                    if (m) {
+                        let val = parseCount(m[1]);
+                        if (val > bestCountVal) {
+                            bestCountVal = val;
+                            bestCount = m[1].trim();
+                            bestSource = 'aria-button';
+                        }
+                    }
+                }
+            }
+            
+            // Method 3: aria-label on any element — also collect and compare
+            if (!bestCount) {
+                let allEls = panel.querySelectorAll('*');
+                for (let el of allEls) {
+                    let aria = el.getAttribute('aria-label');
+                    if (aria && aria.match(/[0-9]/) && reviewKeywords.some(kw => aria.includes(kw))) {
+                        let m = aria.match(reviewCountRegex) || aria.match(reverseCountRegex);
+                        if (m) {
+                            let val = parseCount(m[1]);
+                            if (val > bestCountVal) {
+                                bestCountVal = val;
+                                bestCount = m[1].trim();
+                                bestSource = 'aria-any';
+                            }
+                        }
                     }
                 }
             }
@@ -346,6 +352,14 @@ async def parse_place_details(page: Page) -> PlaceDetails:
             let m = aria.match(/([0-9][0-9,.]*)/);
             if (m) result.photos_count = m[1].replace(/,/g, '');
         }
+        
+        // ===== Image URL =====
+        let imgEl = document.querySelector('button[jsaction*="photo"] img, div[role="img"] img, button[aria-label*="photo"] img, button[aria-label*="張相片"] img');
+        if (imgEl) {
+            result.image_url = imgEl.getAttribute('src');
+            // If it's a small thumbnail or background URL, Google often serves the full image
+            // We'll just grab the src for now.
+        }
 
         return result;
     }"""
@@ -378,6 +392,7 @@ async def parse_place_details(page: Page) -> PlaceDetails:
         details.hours = hours_list
     details.plus_code = extracted.get("plus_code")
     details.description = extracted.get("description")
+    details.image_url = extracted.get("image_url")
     
     if extracted.get("photos_count"):
         details.photos_count = safe_int(extracted["photos_count"])
@@ -447,100 +462,3 @@ async def parse_place_details(page: Page) -> PlaceDetails:
 
     return details
 
-
-async def parse_reviews(page: Page, max_reviews: int = 20) -> list[Review]:
-    """Extract reviews from a Google Maps place page."""
-    reviews: list[Review] = []
-
-    # Try to click the reviews tab/button
-    try:
-        review_tab = await page.query_selector(
-            'button[aria-label*="review"], '
-            'button[aria-label*="評論"], '
-            'button[aria-label*="クチコミ"], '
-            'div[role="tablist"] button:nth-child(2)'
-        )
-        if review_tab:
-            await review_tab.click(timeout=2000)
-            await page.wait_for_timeout(2000)
-    except Exception as e:
-        logger.warning("Failed to click review tab: %s", e)
-        return reviews
-
-    # Scroll the reviews panel to load more reviews
-    try:
-        scrollable = await page.query_selector(
-            'div[role="main"] div.m6QErb.DxyBCb.kA9KIf.dS8AEf'
-        )
-        if not scrollable:
-            scrollable = await page.query_selector('div[role="main"]')
-
-        if scrollable:
-            for _ in range(min(max_reviews // 5, 20)):
-                await scrollable.evaluate("el => el.scrollTop = el.scrollHeight")
-                await page.wait_for_timeout(1000)
-                # Check if we have enough reviews loaded
-                review_elements = await page.evaluate(
-                    """() => document.querySelectorAll('div[data-review-id], div[class*="review"]').length"""
-                )
-                if review_elements >= max_reviews:
-                    break
-    except Exception:
-        pass
-
-    # Extract all reviews via page evaluate
-    js_reviews = r"""(max_len) => {
-        let results = [];
-        // Click all "more" buttons first
-        let moreBtns = document.querySelectorAll('button[aria-label*="See more"], button[aria-label*="もっと見る"], button.w8nwRe.kyuRq');
-        for (let i=0; i<moreBtns.length && i<max_len; i++) {
-            try { moreBtns[i].click() } catch(e){}
-        }
-
-        let containers = document.querySelectorAll('div[data-review-id]');
-        if (containers.length === 0) containers = document.querySelectorAll('div[class*="jftiEf"]');
-
-        for (let i=0; i<containers.length && i<max_len; i++) {
-            let container = containers[i];
-            let rev = {};
-            
-            // Name
-            let nameEl = container.querySelector('div.d4r55, button[class*="reviewer"] div, a[class*="name"]');
-            if (nameEl) rev.author = nameEl.innerText.trim();
-            
-            // Text 
-            let textEl = container.querySelector('span[class*="wiI7pd"], div.MyEned span');
-            if (textEl) rev.text = textEl.innerText.trim();
-            
-            // Time
-            let timeEl = container.querySelector('span[class*="rsqaWe"], span.dehysf');
-            if (timeEl) rev.time = timeEl.innerText.trim();
-
-            // Stars
-            let starEl = container.querySelector('span[role="img"][aria-label*="star"], span[role="img"][aria-label*="顆星"], span[role="img"][aria-label*="つ星"]');
-            if (starEl) {
-                let aria = starEl.getAttribute('aria-label');
-                if (aria){
-                    let m = aria.match(/([0-9])/);
-                    if (m) rev.rating = parseInt(m[1]);
-                }
-            }
-            results.push(rev);
-        }
-        return results;
-    }"""
-
-    # Brief wait for "more" button clicks to settle
-    await page.wait_for_timeout(500)
-    extracted_reviews = await page.evaluate(js_reviews, max_reviews)
-
-    for r in extracted_reviews:
-        rev = Review()
-        rev.author = r.get("author")
-        rev.text = r.get("text")
-        rev.time = r.get("time")
-        rev.rating = r.get("rating")
-        if rev.author or rev.text:
-            reviews.append(rev)
-
-    return reviews

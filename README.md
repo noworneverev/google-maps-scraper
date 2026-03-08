@@ -12,7 +12,7 @@ Built with [Playwright](https://playwright.dev/) (Firefox) for reliable renderin
 
 - 🔍 **Scrape place details** from any Google Maps URL or search query
 - ⭐ **Extract 20+ fields** — rating, review count, address, phone, website, hours, coordinates, category, and more
-- 📝 **Review scraping** — extract individual user reviews with ratings and text
+- ⭐ **Extract 20+ fields** — rating, review count, address, phone, website, hours, coordinates, category, and more
 - 🚀 **Async batch processing** — configurable concurrency for scraping thousands of URLs
 - 💾 **Crash recovery** — auto-save with resume support; pick up where you left off
 - 🌍 **Multi-language** — supports any Google Maps locale (`en`, `ja`, `zh-TW`, `ko`, ...)
@@ -125,8 +125,6 @@ Scrape a single Google Maps URL and output JSON.
 |---|---|---|
 | `--lang` | — | Language code (e.g., `en`, `ja`, `zh-TW`) |
 | `--no-headless` | — | Show the browser window (for debugging) |
-| `--reviews` | — | Also scrape individual reviews |
-| `--max-reviews` | `20` | Max reviews to extract |
 | `-v, --verbose` | — | Enable debug logging |
 
 ### `gmaps-scraper batch <input> -o <output>`
@@ -142,8 +140,6 @@ Batch scrape URLs from a file. Output format is inferred from file extension (`.
 | `--delay-min` | `2.0` | Min delay between requests (seconds) |
 | `--delay-max` | `5.0` | Max delay between requests (seconds) |
 | `--no-resume` | — | Start fresh, don't resume from existing output |
-| `--reviews` | — | Also scrape individual reviews |
-| `--max-reviews` | `20` | Max reviews per place |
 | `--save-interval` | `50` | Auto-save every N results |
 
 ## Input File Format
@@ -184,9 +180,9 @@ https://www.google.com/maps/search/?api=1&query=Colosseum
       "longitude": 2.2944813,
       "hours": ["Monday 09:30–23:45", "..."],
       "google_maps_url": "https://www.google.com/maps/place/...",
+      "image_url": "https://lh3.googleusercontent.com/gps-cs-s/...",
       "permanently_closed": false
     },
-    "reviews": [],
     "scraped_at": "2025-03-06T12:00:00"
   }
 ]

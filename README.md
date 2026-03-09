@@ -12,7 +12,6 @@ Built with [Playwright](https://playwright.dev/) (Firefox) for reliable renderin
 
 - 🔍 **Scrape place details** from any Google Maps URL or search query
 - ⭐ **Extract 20+ fields** — rating, review count, address, phone, website, hours, coordinates, category, and more
-- ⭐ **Extract 20+ fields** — rating, review count, address, phone, website, hours, coordinates, category, and more
 - 🚀 **Async batch processing** — configurable concurrency for scraping thousands of URLs
 - 💾 **Crash recovery** — auto-save with resume support; pick up where you left off
 - 🌍 **Multi-language** — supports any Google Maps locale (`en`, `ja`, `zh-TW`, `ko`, ...)
